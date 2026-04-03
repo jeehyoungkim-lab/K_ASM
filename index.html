@@ -4,135 +4,130 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ASM Predictor</title>
-    <!-- CSS: Shiny 'flatly' 테마와 유사한 Bootstrap -->
+    <!-- Shiny Flatly 테마와 유사한 CDN -->
     <link rel="stylesheet" href="https://jsdelivr.net">
     <script src="https://jsdelivr.net"></script>
     <script src="https://plot.ly"></script>
     <style>
-        body { background-color: #f8f9fa; padding-top: 30px; }
-        .card { border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: none; }
-        .stat-card { border-right: 1px solid #eee; text-align: center; }
-        .stat-value { font-weight: bold; color: #2c3e50; }
-        #plot { width: 100%; height: 400px; }
+        body { background-color: #f4f7f6; padding-top: 50px; }
+        .sidebar { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .main-content { background: white; padding: 25px; border-radius: 10px; min-height: 500px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .stat-box { border-right: 1px solid #eee; text-align: center; padding: 10px; }
+        .stat-box:last-child { border-right: none; }
+        .res-value { font-size: 1.5rem; font-weight: bold; color: #2c3e50; margin-top: 5px; }
+        .highlight { color: #e74c3c; } /* 강조색 */
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h2 class="text-center mb-4">한국 성인 사지근육량(ASM) 추정 및 비교</h2>
+    <h2 class="mb-5 text-center fw-bold">한국 성인 사지근육량(ASM) 추정 및 비교</h2>
     
-    <div class="row">
-        <!-- 입력 사이드바 -->
-        <div class="col-md-4 mb-4">
-            <div class="card p-4">
-                <h5>신체 계측 정보 입력</h5>
-                <hr>
+    <div class="row g-4">
+        <!-- 왼쪽 사이드바 (입력창) -->
+        <div class="col-md-4">
+            <div class="sidebar">
+                <h5 class="mb-4 fw-bold">신체 계측 정보 입력</h5>
                 <div class="mb-3">
-                    <label class="form-label">성별</label><br>
+                    <label class="form-label d-block">성별 (Sex)</label>
                     <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" name="sex" id="male" value="Male" checked>
-                        <label class="form-check-label" for="male">남성</label>
+                        <input class="form-check-input" type="radio" name="sex" id="m" value="Male" checked>
+                        <label class="form-check-label" for="m">남성</label>
                     </div>
                     <div class="form-check form-check-inline">
-                        <input class="form-check-input" type="radio" name="sex" id="female" value="Female">
-                        <label class="form-check-label" for="female">여성</label>
+                        <input class="form-check-input" type="radio" name="sex" id="f" value="Female">
+                        <label class="form-check-label" for="f">여성</label>
                     </div>
                 </div>
-                <div class="mb-2"><label>나이 (40-79세)</label><input type="number" id="age" class="form-control" value="55"></div>
-                <div class="mb-2"><label>신장 (cm)</label><input type="number" id="height" class="form-control" value="170"></div>
-                <div class="mb-2"><label>체중 (kg)</label><input type="number" id="weight" class="form-control" value="70"></div>
-                <div class="mb-3"><label>허리둘레 (cm)</label><input type="number" id="waist" class="form-control" value="85"></div>
-                <button onclick="runAnalysis()" class="btn btn-primary w-100">근육량 분석 실행</button>
+                <div class="mb-3"><label class="form-label">나이 (Age, 40-79세)</label><input type="number" id="age" class="form-control" value="55"></div>
+                <div class="mb-3"><label class="form-label">신장 (Height, cm)</label><input type="number" id="height" class="form-control" value="170"></div>
+                <div class="mb-3"><label class="form-label">체중 (Weight, kg)</label><input type="number" id="weight" class="form-control" value="70"></div>
+                <div class="mb-4"><label class="form-label">허리둘레 (Waist, cm)</label><input type="number" id="waist" class="form-control" value="85"></div>
+                <button onclick="run()" class="btn btn-primary w-100 py-2 fw-bold">근육량 분석 실행</button>
             </div>
         </div>
 
-        <!-- 결과 메인 패널 -->
+        <!-- 오른쪽 메인 (결과창) -->
         <div class="col-md-8">
-            <div class="card p-4 mb-4">
-                <div class="row" id="result-summary">
-                    <div class="col-3 stat-card"><h6>예상 근육량</h6><h4 class="stat-value" id="res-asm">-</h4></div>
-                    <div class="col-3 stat-card"><h6>성별 내 순위</h6><h4 id="res-top-all">-</h4></div>
-                    <div class="col-3 stat-card"><h6>또래 내 순위</h6><h4 class="stat-value text-success" id="res-top-peer">-</h4></div>
-                    <div class="col-3 text-center"><h6>SMI 지수</h6><h4 id="res-smi">-</h4></div>
+            <div class="main-content">
+                <div class="row border-bottom pb-4 mb-4" id="summary-section">
+                    <div class="col-3 stat-box"><h6>예상 근육량</h6><div class="res-value highlight" id="out-asm">-</div></div>
+                    <div class="col-3 stat-box"><h6>성별 내 순위</h6><div class="res-value" id="out-all">-</div></div>
+                    <div class="col-3 stat-box"><h6>또래 내 순위</h6><div class="res-value text-success" id="out-peer">-</div></div>
+                    <div class="col-3 stat-box"><h6>SMI 지수</h6><div class="res-value" id="out-smi">-</div></div>
                 </div>
-            </div>
-            <div class="card p-2">
-                <div id="plot"></div>
+                <div id="plot-area">
+                    <p class="text-muted text-center pt-5">데이터를 입력하고 분석 버튼을 눌러주세요.</p>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
 <script>
-let appData = [];
+let rawData = [];
 
-// 1. CSV 데이터 로드 (D3.js 이용)
+// 1. 데이터 로드 (파일명을 정확히 맞춰주세요)
 d3.csv("asm_data_selected.csv").then(data => {
-    appData = data.map(d => ({
-        sex_f: d.sex_f,
-        age: +d.age,
-        ASM: +d.ASM
-    }));
-    console.log("Data Loaded:", appData.length);
-});
+    rawData = data;
+    console.log("Data loaded! Rows:", rawData.length);
+}).catch(err => alert("CSV 파일을 찾을 수 없습니다."));
 
-function runAnalysis() {
+function run() {
+    if(rawData.length === 0) return alert("데이터 로딩 중입니다.");
+
     const sex = document.querySelector('input[name="sex"]:checked').value;
     const age = +document.getElementById('age').value;
     const h = +document.getElementById('height').value;
     const w = +document.getElementById('weight').value;
     const wa = +document.getElementById('waist').value;
 
-    // 2. ASM 계산 로직 (서버와 동일)
+    // 2. 공식 계산
     let asm = (sex === "Male") 
         ? 8.1006 + (0.0027 * age) + (0.0185 * h) + (0.3562 * w) - (0.1777 * wa)
         : -0.6248 - (0.0028 * age) + (0.0440 * h) + (0.2201 * w) - (0.0674 * wa);
-    
-    // 3. 통계 계산 (백분위)
-    const genderData = appData.filter(d => d.sex_f === sex).map(d => d.ASM);
-    const peerData = appData.filter(d => d.sex_f === sex && d.age >= (age-3) && d.age <= (age+3)).map(d => d.ASM);
-    
-    const getTopPercent = (arr, val) => {
-        const count = arr.filter(x => x > val).length;
-        return ((count / arr.length) * 100).toFixed(1);
+
+    // 3. 통계 필터링 (NaN 방지를 위해 숫자 변환 명시)
+    const genderGroup = rawData.filter(d => d.sex_f === sex).map(d => +d.ASM);
+    const peerGroup = rawData.filter(d => d.sex_f === sex && Math.abs(+d.age - age) <= 3).map(d => +d.ASM);
+
+    const getTop = (arr, val) => {
+        if(arr.length === 0) return "0.0";
+        const better = arr.filter(x => x > val).length;
+        return ((better / arr.length) * 100).toFixed(1);
     };
 
-    const topAll = getTopPercent(genderData, asm);
-    const topPeer = getTopPercent(peerData, asm);
-    const smi = (asm / Math.pow(h/100, 2)).toFixed(2);
+    // 4. 결과 UI 업데이트
+    document.getElementById('out-asm').innerText = asm.toFixed(2) + "kg";
+    document.getElementById('out-all').innerText = "상위 " + getTop(genderGroup, asm) + "%";
+    document.getElementById('out-peer').innerText = "상위 " + getTop(peerGroup, asm) + "%";
+    document.getElementById('out-smi').innerText = (asm / Math.pow(h/100, 2)).toFixed(2) + "kg/m²";
 
-    // 4. 화면 업데이트
-    document.getElementById('res-asm').innerText = asm.toFixed(2) + "kg";
-    document.getElementById('res-top-all').innerText = "상위 " + topAll + "%";
-    document.getElementById('res-top-peer').innerText = "상위 " + topPeer + "%";
-    document.getElementById('res-smi').innerText = smi + "kg/m²";
-
-    // 5. Plotly 그래프 그리기
-    drawPlot(genderData, peerData, asm, sex);
+    // 5. 그래프 시각화
+    draw(genderGroup, peerGroup, asm, sex);
 }
 
-function drawPlot(all, peer, myAsm, sex) {
-    const color = (sex === "Male") ? '#3498db' : '#e74c3c';
+function draw(all, peer, myAsm, sex) {
+    const mainCol = (sex === "Male") ? '#3498db' : '#e74c3c';
     
-    const trace1 = { x: all, type: 'histogram', name: '전체 성별', histnorm: 'probability density', opacity: 0.3, marker: {color: 'grey'} };
-    const trace2 = { x: peer, type: 'histogram', name: '또래 집단', histnorm: 'probability density', opacity: 0.6, marker: {color: color} };
+    const trace1 = { x: all, type: 'histogram', name: '전체 성별', histnorm: 'probability density', opacity: 0.2, marker: {color: '#7f8c8d'} };
+    const trace2 = { x: peer, type: 'histogram', name: '또래 집단', histnorm: 'probability density', opacity: 0.7, marker: {color: mainCol} };
     
     const layout = {
-        title: `${sex} 집단 내 분포`,
+        title: { text: `<b>${sex} 집단 내 분포 비교</b>`, font: {size: 18} },
         barmode: "overlay",
-        xaxis: { title: "사지근육량 (ASM, kg)", range: [5, 35] },
-        yaxis: { showticklabels: false },
+        xaxis: { title: "사지근육량 (ASM, kg)", range: [10, 35] },
+        yaxis: { showticklabels: false, gridcolor: '#f0f0f0' },
+        margin: { t: 50, b: 50, l: 30, r: 30 },
         shapes: [{
             type: 'line', x0: myAsm, x1: myAsm, y0: 0, y1: 1, yref: 'paper',
-            line: { color: 'black', width: 3, dash: 'dash' }
+            line: { color: '#000', width: 2, dash: 'dot' }
         }],
-        annotations: [{
-            x: myAsm, y: 0.1, text: `나의 위치: ${myAsm.toFixed(2)}kg`,
-            showarrow: true, arrowhead: 2, bgcolor: 'black', font: {color: 'white'}
-        }]
+        annotations:,
+        legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.2 }
     };
 
-    Plotly.newPlot('plot', [trace1, trace2], layout);
+    Plotly.newPlot('plot-area', [trace1, trace2], layout, {responsive: true});
 }
 </script>
 </body>
